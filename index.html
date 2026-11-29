@@ -120,6 +120,11 @@
       <div class="value" id="resultValue">–</div>
       <label for="manualValue" style="display:block;margin-top:10px;font-size:0.85rem;color:var(--muted);">Falls falsch erkannt, hier korrigieren:</label>
       <input type="text" id="manualValue" inputmode="decimal" placeholder="z.B. 99,0">
+      <div style="display:flex;gap:10px;margin-top:12px;">
+        <button type="button" id="confirmBtn" class="btn" style="background:var(--accent);">Übernehmen</button>
+        <button type="button" id="cancelBtn" class="btn" style="background:#8a8f85;">Abbrechen</button>
+      </div>
+      <div id="confirmedMsg" style="display:none;margin-top:10px;font-weight:600;color:var(--accent);"></div>
       <div class="raw-text" id="rawText"></div>
     </div>
   </div>

@@ -79,6 +79,27 @@ document.getElementById("scanBtn").addEventListener("click", () => {
   document.getElementById("fileInput").click();
 });
 
+document.getElementById("confirmBtn").addEventListener("click", () => {
+  const manualValue = document.getElementById("manualValue");
+  const confirmedMsg = document.getElementById("confirmedMsg");
+  const wert = manualValue.value.trim();
+  const n = parseKommaZahl(wert);
+  if (!wert || isNaN(n)) {
+    setStatus("Bitte einen gültigen Wert eingeben (z.B. 99,0).", "err");
+    return;
+  }
+  confirmedMsg.textContent = `Übernommen: ${wert}`;
+  confirmedMsg.style.display = "block";
+  setStatus("Wert übernommen.", "ok");
+});
+
+document.getElementById("cancelBtn").addEventListener("click", () => {
+  document.getElementById("resultBox").style.display = "none";
+  document.getElementById("preview").style.display = "none";
+  document.getElementById("confirmedMsg").style.display = "none";
+  setStatus("Abgebrochen.");
+});
+
 document.getElementById("fileInput").addEventListener("change", (e) => {
   const file = e.target.files && e.target.files[0];
   if (!file) return;
