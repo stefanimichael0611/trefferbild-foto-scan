@@ -36,3 +36,5 @@ lokalen Server (z.B. `python3 -m http.server`) ausliefern.
 
 🧪 Experimentell – wird getestet, bevor eine Integration in die Haupt-App
 ("Gut Schuss – Trainingscoach") erneut versucht wird.
+
+<!-- Trigger-Test für Cloudflare-Verbindung -->
