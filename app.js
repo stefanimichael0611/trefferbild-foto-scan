@@ -183,22 +183,36 @@ async function scanAusschnitt(canvas) {
     const text = data.text || "";
     rawText.textContent = text.trim() || "(kein Text erkannt)";
 
-    // Zahlen im Format "99,0" / "102.5" / "99" suchen, plausibel für Seriensummen (0–109 je Serie,
-    // bis 1090 bei Gesamtsumme über 10x10 Schuss mit Zehntelwertung)
-    const treffer = text.match(/\d{1,4}[.,]\d/g) || [];
-    const plausibel = treffer
-      .map((t) => t.replace(".", ","))
-      .filter((t) => {
-        const n = parseKommaZahl(t);
-        return !isNaN(n) && n >= 0 && n <= 1090;
-      });
+    // Die Seriensumme steht bei DISAG-Screenshots immer am Ende (unterhalb der
+    // Einzelschüsse), während die Teiler-Werte ("548.3 T") in den Zeilen darüber
+    // stehen. Daher zeilenweise von UNTEN nach OBEN suchen und Zahlen überspringen,
+    // die unmittelbar von einem "T" gefolgt werden (= Teiler, kein Summenwert).
+    const zeilen = text.split("\n").map((z) => z.trim()).filter(Boolean);
+    let vorschlag = null;
 
-    if (plausibel.length === 0) {
+    for (let i = zeilen.length - 1; i >= 0 && !vorschlag; i--) {
+      const zeile = zeilen[i];
+      // Zahlen in dieser Zeile einsammeln, jeweils mit Blick auf das Folgezeichen
+      const regex = /\d{1,4}[.,]\d/g;
+      let match;
+      while ((match = regex.exec(zeile)) !== null) {
+        const nachZahl = zeile.slice(match.index + match[0].length, match.index + match[0].length + 3);
+        const istTeiler = /^\s*T\b/.test(nachZahl);
+        if (istTeiler) continue;
+        const kandidat = match[0].replace(".", ",");
+        const n = parseKommaZahl(kandidat);
+        if (!isNaN(n) && n >= 0 && n <= 1090) {
+          vorschlag = kandidat;
+          break;
+        }
+      }
+    }
+
+    if (!vorschlag) {
       setStatus("Keine plausible Zahl erkannt. Bitte Wert unten manuell eintragen.", "err");
       resultValue.textContent = "–";
       manualValue.value = "";
     } else {
-      const vorschlag = plausibel[0];
       setStatus("Erkennung abgeschlossen. Bitte prüfen, ob der Wert stimmt.", "ok");
       resultValue.textContent = vorschlag;
       manualValue.value = vorschlag;
