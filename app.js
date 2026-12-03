@@ -1889,11 +1889,43 @@ function lokalerDownload(filename, text) {
   cropWrap.addEventListener("pointerup", endDrag);
   cropWrap.addEventListener("pointercancel", endDrag);
 
-  function openCropEditor(file) {
+  // iPhones speichern Fotos standardmäßig als HEIC/HEIF. Browser können HEIC
+  // nicht als <img src> anzeigen und Tesseract/Canvas können es nicht
+  // verarbeiten - ohne Konvertierung bleibt die Vorschau leer und der
+  // Crop-/OCR-Ablauf arbeitet mit einem kaputten Bild. Daher hier vorab zu
+  // JPEG konvertieren, falls nötig.
+  function istHeicDatei(file) {
+    const typ = (file.type || "").toLowerCase();
+    const name = (file.name || "").toLowerCase();
+    return typ.includes("heic") || typ.includes("heif") || name.endsWith(".heic") || name.endsWith(".heif");
+  }
+
+  async function alsJpegFile(file) {
+    if (!istHeicDatei(file)) return file;
+    if (typeof window.heic2any !== "function") {
+      setFotoStatus("HEIC-Foto erkannt, aber Konvertierung konnte nicht geladen werden. Bitte als JPEG/PNG exportieren und erneut versuchen.", "err");
+      return file;
+    }
+    setFotoStatus("HEIC-Foto wird umgewandelt …");
+    try {
+      const ergebnis = await window.heic2any({ blob: file, toType: "image/jpeg", quality: 0.92 });
+      const blob = Array.isArray(ergebnis) ? ergebnis[0] : ergebnis;
+      return new File([blob], (file.name || "foto") + ".jpg", { type: "image/jpeg" });
+    } catch (err) {
+      setFotoStatus("HEIC-Umwandlung fehlgeschlagen: " + (err && err.message ? err.message : "unbekannter Fehler"), "err");
+      return file;
+    }
+  }
+
+  async function openCropEditor(fileRoh) {
+    const file = await alsJpegFile(fileRoh);
     const url = URL.createObjectURL(file);
     cropImg.onload = () => {
       crop.rect = { x: 0.45, y: 0.1, w: 0.55, h: 0.8 };
       applyCropRectToDom();
+    };
+    cropImg.onerror = () => {
+      setFotoStatus("Foto konnte nicht geladen werden. Bitte anderes Format probieren (z.B. JPEG/PNG).", "err");
     };
     cropImg.src = url;
     cropWrap.style.display = "block";
