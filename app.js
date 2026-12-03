@@ -2231,39 +2231,51 @@ function lokalerDownload(filename, text) {
           }
         }
 
-        // Pfeil-Suchbereich bestimmen. Drei Fälle:
-        // 1) Ring+Pfeil in einem Wort verschmolzen -> ringX1 (geschätzt) nutzen.
-        // 2) Pfeil als eigenes, meist kurzes Müll-Wort rechts auf der Zeile
-        //    (z.B. "7", "t", "+", "*", "%", "?") -> dessen Box direkt nutzen,
-        //    das ist präziser als eine geschätzte Distanz. Diese Suche wird
-        //    IMMER versucht (nicht nur wenn Ring+Pfeil "exakt nicht verschmolzen"
-        //    aussehen) - auch ein Ringwort mit einer zusätzlichen OCR-Fantasie-
-        //    ziffer (z.B. "10.31" statt "10.3") kann trotzdem einen separaten
-        //    Pfeil-Kandidaten danebenstehen haben.
-        // 3) Kein Kandidat gefunden -> grobe Schätzung ab ringX1 als Fallback.
+        // Pfeil-Suchbereich bestimmen.
+        //
+        // Erkenntnis aus echten Testfotos: Der Pfeil ist auf dem DISAG-Monitor
+        // sehr klein und dünn und klebt oft direkt am Ringwert, ohne sichtbaren
+        // Zwischenraum. Tesseract erkennt ihn deshalb in den allermeisten Fällen
+        // GAR NICHT als eigenes Textzeichen - er wird entweder komplett
+        // ignoriert oder optisch ins Ringwort hineingemischt (z.B. "10,4" obwohl
+        // ein "→"-Pfeil direkt danach folgt). Eine Suchregion, die nur bis knapp
+        // hinter einen gefundenen Text-Kandidaten reicht, bleibt dadurch in der
+        // Mehrzahl der Zeilen zu schmal oder leer.
+        //
+        // Deshalb: Die Suchregion wird IMMER großzügig und rein geometrisch
+        // bestimmt (ab Ringende bis zum sicheren rechten Bildrand der Zeile) -
+        // das kostet nichts, da binarizeRegion/pfeilWinkelAusMaske ohnehin nur
+        // den größten zusammenhängenden dunklen Blob in der Region auswerten.
+        // Ein gefundenes Pfeil-Müll-Wort (z.B. "7", "t", "+", "*", "%", "?")
+        // wird nur noch genutzt, um die Region ggf. zusätzlich zu erweitern
+        // (falls der Pfeil weiter rechts liegt als die geometrische Schätzung),
+        // nie um sie einzuschränken.
         const pfeilKandidat = woerter.find((other) => {
           if (other === wd) return false;
           const oy = (other.bbox.y0 + other.bbox.y1) / 2;
           const sameRow = Math.abs(oy - (y0 + y1) / 2) < ringHeight * 0.8;
           if (!sameRow) return false;
           if (other.bbox.x0 < ringX1 - ringWidth * 0.1) return false; // muss rechts vom Ring liegen
-          if (other.bbox.x0 - ringX1 > ringWidth * 1.5) return false; // nicht zu weit weg
+          if (other.bbox.x0 - ringX1 > ringWidth * 2.5) return false; // nicht zu weit weg
           return other.text.trim().length <= 3; // Pfeil-Müll ist meist 1-3 Zeichen
         });
 
-        let ax0, ax1, ay0, ay1;
+        const pad = ringHeight * 0.3;
+        let ax0 = ringX1 + ringWidth * 0.03;
+        // Geometrischer Grundbereich: reicht bis zum sicheren rechten Rand,
+        // typischerweise deckt das die ganze IZ-Punkt+Pfeil-Spalte ab.
+        let ax1 = safeRightEdge;
+        let ay0 = y0 - ringHeight * 0.2;
+        let ay1 = y1 + ringHeight * 0.2;
         if (pfeilKandidat) {
-          const pad = ringHeight * 0.3;
-          ax0 = Math.max(ringX1, pfeilKandidat.bbox.x0 - pad);
-          ax1 = Math.min(pfeilKandidat.bbox.x1 + pad, safeRightEdge);
-          ay0 = Math.min(y0, pfeilKandidat.bbox.y0) - pad;
-          ay1 = Math.max(y1, pfeilKandidat.bbox.y1) + pad;
-        } else {
-          ax0 = ringX1 + ringWidth * 0.05;
-          ax1 = Math.min(Math.max(x1, ringX1 + ringWidth * 1.3), safeRightEdge);
-          ay0 = y0 - ringHeight * 0.15;
-          ay1 = y1 + ringHeight * 0.15;
+          // Region bei Bedarf erweitern (nie einschränken), falls der
+          // gefundene Kandidat außerhalb der geometrischen Schätzung liegt.
+          ax0 = Math.min(ax0, pfeilKandidat.bbox.x0 - pad);
+          ax1 = Math.max(ax1, Math.min(pfeilKandidat.bbox.x1 + pad, safeRightEdge));
+          ay0 = Math.min(ay0, pfeilKandidat.bbox.y0 - pad);
+          ay1 = Math.max(ay1, pfeilKandidat.bbox.y1 + pad);
         }
+        ax0 = Math.max(ringX1, ax0);
         let richtung = "";
         if (ax1 - ax0 > 15) {
           const region = binarizeRegion(canvas, ax0, ay0, ax1, ay1, 100);
