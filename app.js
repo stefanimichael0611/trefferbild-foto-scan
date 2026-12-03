@@ -2050,16 +2050,54 @@ function lokalerDownload(filename, text) {
   function pfeilWinkelAusMaske(mask, w, h) {
     const { labels, blobSizes, numBlobs } = labelBlobs(mask, w, h);
     if (numBlobs === 0) return null;
-    let biggestLabel = 1, biggestSize = blobSizes[0];
-    for (let i = 1; i < numBlobs; i++) {
-      if (blobSizes[i] > biggestSize) { biggestSize = blobSizes[i]; biggestLabel = i + 1; }
+
+    // Für jeden Blob die Bounding-Box ermitteln, um Rahmen-/Linienartefakte
+    // (z.B. der Monitor-/Tabellenrand rechts in der Suchregion) vom
+    // eigentlichen Pfeil zu unterscheiden: Der Pfeil ist eine kompakte,
+    // moderat große Form; ein Rahmenstück berührt dagegen typischerweise den
+    // oberen UND unteren Rand der Suchregion gleichzeitig (es läuft über die
+    // ganze Höhe durch) und/oder ist deutlich breiter als hoch im Verhältnis
+    // zu seiner Pixelzahl (dünn und lang). Einfach den GRÖSSTEN Blob zu
+    // nehmen (frühere Version) wählte in der Praxis oft fälschlich so ein
+    // Rahmenstück statt des kleineren, aber bedeutungsvollen Pfeils.
+    const bbox = new Array(numBlobs + 1).fill(null);
+    for (let i = 0; i < w * h; i++) {
+      const lbl = labels[i];
+      if (!lbl) continue;
+      const x = i % w, y = (i / w) | 0;
+      if (!bbox[lbl]) bbox[lbl] = { minX: x, maxX: x, minY: y, maxY: y };
+      else {
+        const b = bbox[lbl];
+        if (x < b.minX) b.minX = x; if (x > b.maxX) b.maxX = x;
+        if (y < b.minY) b.minY = y; if (y > b.maxY) b.maxY = y;
+      }
     }
-    if (biggestSize < 15) return null; // zu klein, vermutlich Rauschen statt Pfeil
+
+    let bestLabel = null, bestScore = -Infinity;
+    for (let lbl = 1; lbl <= numBlobs; lbl++) {
+      const size = blobSizes[lbl - 1];
+      if (size < 15) continue; // zu klein, vermutlich Rauschen
+      const b = bbox[lbl];
+      const bw = b.maxX - b.minX + 1, bh = b.maxY - b.minY + 1;
+      // Rahmen-/Linienstücke laufen durch (fast) die ganze Höhe/Breite der
+      // Region durch - solche Blobs ausschließen.
+      if (bh >= h * 0.9 || bw >= w * 0.9) continue;
+      // Fülldichte der Bounding-Box: ein Pfeil (Kopf+Schaft) füllt seine Box
+      // nur teilweise, ein breiter Balken dagegen fast vollständig - trotzdem
+      // kein hartes Kriterium, nur zur Bevorzugung kompakter Formen.
+      const fuellgrad = size / (bw * bh);
+      // Weiter links liegende Blobs bevorzugen (der Pfeil sitzt direkt neben
+      // dem Ringwert, Rahmen/Artefakte liegen meist weiter rechts in der
+      // Region), kombiniert mit der Größe als sekundäres Kriterium.
+      const score = -b.minX + size * 0.2 - fuellgrad * 200;
+      if (score > bestScore) { bestScore = score; bestLabel = lbl; }
+    }
+    if (bestLabel === null) return null;
 
     const arrowMask = new Uint8Array(w * h);
     let sumX = 0, sumY = 0, n = 0;
     for (let i = 0; i < w * h; i++) {
-      if (labels[i] === biggestLabel) {
+      if (labels[i] === bestLabel) {
         arrowMask[i] = 1;
         sumX += i % w; sumY += (i / w) | 0; n++;
       }
