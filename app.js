@@ -2277,11 +2277,13 @@ function lokalerDownload(filename, text) {
         }
         ax0 = Math.max(ringX1, ax0);
         let richtung = "";
+        let debugRegionInfo = null;
         if (ax1 - ax0 > 15) {
           const region = binarizeRegion(canvas, ax0, ay0, ax1, ay1, 100);
           if (region) {
             const angle = pfeilWinkelAusMaske(region.mask, region.w, region.h);
             richtung = winkelZuRichtung(angle);
+            debugRegionInfo = { region, ax0, ay0, ax1, ay1, angle, richtung };
           }
         }
 
@@ -2289,12 +2291,13 @@ function lokalerDownload(filename, text) {
         // Pfeilbestandteilen zu unterscheiden. Nutzer setzt den Haken bei Bedarf
         // selbst in der Tabelle.
         const iz = false;
-        schuesse.push({ teiler, ring, richtung, iz, _y: y0 });
+        schuesse.push({ teiler, ring, richtung, iz, _y: y0, _debug: debugRegionInfo });
       });
 
       // Nach vertikaler Position sortieren (Zeilenreihenfolge im Foto).
       schuesse.sort((a, b) => a._y - b._y);
-      schuesse.forEach((s) => delete s._y);
+      const debugRegionen = schuesse.map((s) => s._debug);
+      schuesse.forEach((s) => { delete s._y; delete s._debug; });
 
       if (schuesse.length === 0) {
         setFotoStatus("Keine Tabellenzeilen erkannt. Bitte Rahmen enger/größer setzen oder Zeilen unten manuell eintragen.", "err");
@@ -2313,6 +2316,37 @@ function lokalerDownload(filename, text) {
         rawText2.textContent =
           "--- Rohtext ---\n" + (text.trim() || "(kein Text erkannt)") +
           "\n\n--- Erkannte Wörter (" + woerter.length + ") ---\n" + wortListe;
+      }
+
+      // Debug: binarisierte Pfeil-Suchregion pro Zeile als kleines Bild zeigen,
+      // damit sichtbar wird, was die Bildanalyse tatsächlich als Pixel bekommt
+      // (z.B. ob der Pfeil wirklich in der Region liegt oder ob stattdessen ein
+      // Rahmen-/Linienartefakt den größten Blob stellt).
+      const debugBilder = document.getElementById("fotoScanDebugBilder");
+      if (debugBilder) {
+        debugBilder.innerHTML = "";
+        debugRegionen.forEach((info, i) => {
+          if (!info) return;
+          const { region, angle, richtung } = info;
+          const dbgCanvas = document.createElement("canvas");
+          dbgCanvas.width = region.w;
+          dbgCanvas.height = region.h;
+          dbgCanvas.style.cssText = "border:1px solid #ccc; margin:2px; image-rendering:pixelated; width:" + (region.w * 2) + "px; height:" + (region.h * 2) + "px;";
+          const dctx = dbgCanvas.getContext("2d");
+          const imgData = dctx.createImageData(region.w, region.h);
+          for (let p = 0; p < region.mask.length; p++) {
+            const v = region.mask[p] ? 0 : 255;
+            imgData.data[p * 4] = v; imgData.data[p * 4 + 1] = v; imgData.data[p * 4 + 2] = v; imgData.data[p * 4 + 3] = 255;
+          }
+          dctx.putImageData(imgData, 0, 0);
+          const wrap = document.createElement("div");
+          wrap.style.cssText = "display:inline-block; text-align:center; font-size:0.7rem; margin:4px; vertical-align:top;";
+          wrap.appendChild(dbgCanvas);
+          const label = document.createElement("div");
+          label.textContent = "Zeile " + (i + 1) + ": " + (richtung || "?") + " (" + (angle === null ? "–" : Math.round(angle) + "°") + ")";
+          wrap.appendChild(label);
+          debugBilder.appendChild(wrap);
+        });
       }
     } catch (err) {
       setFotoStatus("Texterkennung fehlgeschlagen: " + (err && err.message ? err.message : "unbekannter Fehler"), "err");
