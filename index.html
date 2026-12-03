@@ -2,191 +2,727 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Trefferbild Foto-Scan (Test)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#1d7a4c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Gut Schuss">
+<title>Gut Schuss – Trainingscoach</title>
 <style>
   :root {
+    --bg: #e4e8ed;
+    --surface: #ffffff;
+    --border: #e4e2dc;
+    --border-strong: #cfccc3;
+    --text-primary: #1c1c1a;
+    --text-secondary: #68665f;
+    --text-muted: #9c9a92;
     --accent: #1d7a4c;
-    --bg: #f7f6f3;
-    --card: #ffffff;
-    --text: #1f2421;
-    --muted: #6b7066;
-    --border: #e1ded6;
+    --accent-light: #e6f3ec;
+    --accent-dark: #0f5733;
+    --warn: #b5541e;
+    --warn-light: #fbece2;
+    --danger: #a3302e;
+    --danger-light: #fbeaea;
+    --radius: 10px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
   * { box-sizing: border-box; }
-  body {
+  html, body {
     margin: 0;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-family: var(--font);
     background: var(--bg);
-    color: var(--text);
-    display: flex;
-    justify-content: center;
-    padding: 24px 16px 64px;
+    color: var(--text-primary);
+    line-height: 1.5;
+    height: 100%;
   }
-  .wrap {
-    width: 100%;
-    max-width: 560px;
+  .app-shell {
+    display: flex; flex-direction: column; height: 100vh; height: 100dvh;
   }
-  h1 {
-    font-size: 1.4rem;
-    margin-bottom: 4px;
+  .fixed-top {
+    flex: 0 0 auto;
+    background: var(--bg);
+    border-bottom: 1px solid var(--border);
   }
-  p.sub {
-    color: var(--muted);
-    margin-top: 0;
-    margin-bottom: 24px;
-    font-size: 0.95rem;
+  .fixed-top-inner { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+  .scroll-area {
+    flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
   }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 20px 80px; }
+  header.app-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 0 14px;
+    gap: 10px; flex-wrap: wrap;
+  }
+  header.app-header h1 { font-size: 20px; font-weight: 600; margin: 0; }
+  header.app-header .sub { color: var(--text-secondary); font-size: 14px; margin-top: 2px; }
+  nav.tabs {
+    display: flex; gap: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 2px;
+  }
+  nav.tabs::-webkit-scrollbar { display: none; }
+  nav.tabs button {
+    background: var(--surface); cursor: pointer;
+    padding: 9px 15px; font-size: 14px; font-weight: 500;
+    color: var(--text-secondary);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    font-family: var(--font);
+    white-space: nowrap;
+    flex-shrink: 0;
+    text-decoration: underline;
+  }
+  nav.tabs button.active { color: var(--accent-dark); border-color: var(--accent); background: var(--accent-light); }
+
+  @media (max-width: 600px) {
+    header.app-header { padding: 10px 0 6px; }
+    header.app-header h1 { font-size: 17px; }
+    header.app-header .sub { display: none; }
+    header.app-header .btn.ghost { padding: 6px 10px; font-size: 12px; }
+    nav.tabs button { padding: 8px 12px; font-size: 13px; }
+  }
+  .panel { display: none; }
+  .panel.active { display: block; }
+
   .card {
-    background: var(--card);
+    background: var(--surface);
     border: 1px solid var(--border);
-    border-radius: 12px;
+    border-radius: var(--radius);
     padding: 20px;
-    margin-bottom: 16px;
+    margin-bottom: 18px;
   }
-  .btn {
-    display: inline-block;
-    background: var(--accent);
-    color: #fff;
-    border: none;
-    border-radius: 8px;
-    padding: 12px 20px;
-    font-size: 1rem;
-    cursor: pointer;
-    width: 100%;
+  .card h2 { font-size: 16px; font-weight: 600; margin: 0 0 12px; }
+  .card h3 { font-size: 15px; font-weight: 600; margin: 16px 0 8px; }
+  label { font-size: 14px; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+  textarea {
+    width: 100%; min-height: 90px; font-family: var(--font);
+    font-size: 13px; padding: 10px; border-radius: 8px; border: 1px solid var(--border-strong);
+    resize: vertical; background: #fcfcfb;
   }
-  .btn:active { opacity: 0.85; }
-  input[type="file"] { display: none; }
-  #status {
-    margin-top: 14px;
-    font-size: 0.95rem;
-    color: var(--muted);
-    min-height: 1.3em;
+  input[type=text], input[type=date], input[type=number], select {
+    font-family: var(--font); font-size: 14px; padding: 8px 10px;
+    border-radius: 8px; border: 1px solid var(--border-strong); background: #fff;
   }
-  #status.err { color: #b3261e; }
-  #status.ok { color: var(--accent); font-weight: 600; }
-  #preview {
-    margin-top: 14px;
-    max-width: 100%;
-    border-radius: 8px;
-    display: none;
+  button.btn {
+    font-family: var(--font); font-size: 14px; font-weight: 500;
+    padding: 9px 16px; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--border-strong); background: #fff; color: var(--text-primary);
+    text-decoration: underline;
   }
+  button.btn:hover { background: #f4f3f0; }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.btn.primary:hover { background: var(--accent-dark); }
+  button.btn.ghost { border-color: transparent; background: none; }
+  button.btn.danger-ghost { border-color: transparent; background: none; color: var(--danger); }
+  button.btn:disabled { opacity: .5; cursor: default; text-decoration: none; }
+  .chart-modus-btn {
+    font-family: var(--font); font-size: 12.5px; font-weight: 500; cursor: pointer;
+    border: none; background: var(--surface); color: var(--text-secondary);
+    padding: 7px 12px; text-decoration: none;
+  }
+  .chart-modus-btn + .chart-modus-btn { border-left: 1px solid var(--border-strong); }
+  .chart-modus-btn.active { background: var(--accent); color: #fff; }
+
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grid-stats {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 12px; margin: 14px 0;
+  }
+  .stat { background: var(--accent-light); border-radius: 8px; padding: 12px 14px; }
+  .stat .label { font-size: 12px; color: var(--accent-dark); font-weight: 500; }
+  .stat .value { font-size: 22px; font-weight: 600; color: var(--text-primary); margin-top: 2px; }
+
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 500;
+    padding: 3px 9px; border-radius: 999px; background: var(--accent-light); color: var(--accent-dark);
+  }
+  .badge.warn { background: var(--warn-light); color: var(--warn); }
+  .badge.muted { background: #f1f0ec; color: var(--text-secondary); }
+
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -2px; }
+  table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { color: var(--text-secondary); font-weight: 500; font-size: 12px; }
+  tr:last-child td { border-bottom: none; }
+  .right { text-align: right; }
+  td:nth-child(3) { white-space: normal; min-width: 220px; }
+  .edit-row td { white-space: normal; }
+
+  .exercise { border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+  .exercise h3:first-child { margin-top: 0; }
+  .exercise .ex-title { font-weight: 600; font-size: 15px; margin-bottom: 4px; }
+  .exercise .ex-body { font-size: 14px; color: var(--text-secondary); }
+  .priority-1 { border-left: 3px solid var(--accent); }
+
+  .empty-state { text-align: center; padding: 50px 20px; color: var(--text-secondary); }
+  .empty-state .icon { font-size: 32px; margin-bottom: 10px; }
+
+  .muted { color: var(--text-muted); font-size: 13px; }
+  .help-text { font-size: 14px; color: var(--text-secondary); margin: 0 0 12px; }
+  .cause-list { padding-left: 18px; margin: 6px 0; }
+  .cause-list li { margin-bottom: 3px; font-size: 14px; }
+  .quote {
+    font-style: italic; color: var(--accent-dark); border-left: 3px solid var(--accent);
+    padding-left: 10px; margin: 10px 0; font-size: 13px;
+  }
+  .quote-highlight {
+    display: flex; align-items: center; gap: 14px;
+    background: #fff; border: 2px solid var(--accent); border-radius: 12px;
+    padding: 14px 16px; margin: 10px 0 16px;
+  }
+  .quote-highlight .qh-icon {
+    flex-shrink: 0; width: 30px; height: 30px; color: var(--accent);
+  }
+  .quote-highlight .qh-text {
+    font-style: italic; font-weight: 500; font-size: 15px; line-height: 1.4; color: var(--accent-dark);
+  }
+  .trend-chart-wrap { position: relative; width: 100%; height: 200px; }
+  .trend-chart-wrap canvas { width: 100% !important; height: 100% !important; }
+  .delete-link, .edit-link { display: inline-block; padding: 10px 4px; margin: -10px 0; background: none; border: none; font-family: var(--font); }
+  .delete-link { color: var(--danger); cursor: pointer; font-size: 12px; text-decoration: underline; }
+  .edit-link { color: var(--accent-dark); cursor: pointer; font-size: 12px; margin-right: 6px; text-decoration: underline; }
+  .edit-row .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+  .edit-row .field label { font-size: 12px; color: var(--text-muted); }
+  .inline-fields { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+  .inline-fields > div { display: flex; flex-direction: column; }
+  footer.note { font-size: 12px; color: var(--text-muted); margin-top: 24px; text-align: center; }
+  details.advanced { margin-top: 10px; }
+  details.advanced summary { font-size: 13px; color: var(--text-secondary); cursor: pointer; text-decoration: underline; }
+
+  /* Muster-Auswahl-Grid */
+  .pattern-grid-wrap {
+    background: #3c4450; border-radius: 12px; padding: 14px;
+    margin: 6px 0 4px; border: 2px solid transparent;
+  }
+  .pattern-grid-wrap.attention-blink { animation: attentionBlink 1s ease-in-out 2; }
+  @keyframes attentionBlink {
+    0%, 100% { border-color: transparent; }
+    50% { border-color: var(--danger); }
+  }
+  .pattern-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+    gap: 10px;
+  }
+  .pattern-grid-break { grid-column: 1 / -1; height: 0; margin: 0; }
+  .pattern-card {
+    border: 1.5px solid transparent; border-radius: 10px; padding: 8px;
+    cursor: pointer; background: #fff; text-align: center; transition: border-color .1s, background .1s, transform .1s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    font-family: var(--font); width: 100%; display: block;
+  }
+  .pattern-card:hover { border-color: #c99b3f; transform: translateY(-1px); }
+  .pattern-card.selected { border-color: #8a6a26; background: #c99b3f; }
+  .pattern-card.selected .pname { color: #3a2a06; }
+  .pattern-card svg, .pattern-card img { display: block; margin: 0 auto 6px; }
+  .pattern-card .pname { font-size: 12.5px; font-weight: 500; line-height: 1.25; color: var(--text-primary); }
+  .pattern-select-wrap { position: relative; }
+  .pattern-best-badge {
+    position: absolute; top: 6px; right: 6px; font-size: 10px; background: #8a6a26;
+    color: #fff; border-radius: 999px; padding: 1px 6px; display: none;
+  }
+  .pattern-card.selected .pattern-best-badge { display: inline-block; }
+
+  .feel-grid { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+  .feel-chip {
+    border: 1px solid var(--border-strong); border-radius: 999px; padding: 6px 12px;
+    font-size: 13px; cursor: pointer; background: #fff; text-decoration: underline;
+    font-family: var(--font);
+  }
+  .feel-chip.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+  .sicherheit-bar {
+    display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text-secondary);
+  }
+  .sicherheit-dots { display: inline-flex; gap: 2px; }
+  .sicherheit-dots span { width: 7px; height: 7px; border-radius: 50%; background: var(--border-strong); display: inline-block; }
+  .sicherheit-dots span.on { background: var(--accent); }
+
+  .schema-card {
+    border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px;
+  }
+  .schema-card.active-schema { border-color: var(--accent); background: var(--accent-light); }
+  .schema-card .sc-title { font-weight: 600; font-size: 14px; }
+  .schema-card .sc-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+
+  .editor-pattern-row {
+    border: 1px solid var(--border); border-radius: 8px; padding: 12px; margin-bottom: 12px;
+  }
+  .editor-pattern-row .ep-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .dir-grid {
+    display: inline-grid; grid-template-columns: repeat(3, 26px); grid-template-rows: repeat(3, 26px);
+    gap: 3px;
+  }
+  .dir-btn {
+    width: 26px; height: 26px; font-size: 13px; line-height: 1; padding: 0;
+    border: 1px solid var(--border-strong); border-radius: 5px; background: #fff; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .dir-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .dir-btn.center { visibility: hidden; }
+
+  /* Muster-Vorschau-Overlay */
+  .pattern-preview-overlay {
+    display: none; position: fixed; inset: 0; z-index: 1000;
+    background: rgba(28,28,26,0.55);
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .pattern-preview-overlay.open { display: flex; }
+  .pattern-preview-box {
+    background: #fff; border-radius: 14px; max-width: 360px; width: 100%;
+    max-height: 86vh; overflow-y: auto; padding: 22px;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+  }
+  .pp-visual { text-align: center; margin-bottom: 14px; }
+  .pp-visual img, .pp-visual svg { width: 190px; height: 190px; border-radius: 50%; object-fit: cover; }
+  .pp-visual svg { border-radius: 0; }
+  .pp-name { font-size: 17px; font-weight: 600; text-align: center; margin-bottom: 6px; }
+  .pp-quote {
+    font-style: italic; color: var(--accent-dark); border-left: 3px solid var(--accent);
+    padding-left: 10px; margin: 10px 0; font-size: 13px; text-align: left;
+  }
+  .pp-actions { display: flex; gap: 8px; margin-top: 16px; }
+  .pp-actions .btn { flex: 1; }
+
+  /* Export-Auswahl-Overlay */
+  .export-overlay {
+    display: none; position: fixed; inset: 0; z-index: 1000;
+    background: rgba(28,28,26,0.55);
+    align-items: center; justify-content: center; padding: 20px;
+  }
+  .export-overlay.open { display: flex; }
+  .export-box {
+    background: #fff; border-radius: 14px; max-width: 340px; width: 100%;
+    padding: 22px; box-shadow: 0 10px 40px rgba(0,0,0,0.25);
+  }
+  .export-box h3 { margin: 0 0 4px; font-size: 16px; }
+  .export-box .help-text { margin-bottom: 16px; }
+  .export-options { display: flex; flex-direction: column; gap: 8px; }
+  .export-options .btn { width: 100%; text-align: left; }
+  .export-cancel { margin-top: 14px; }
+  /* App teilen */
+  .fixed-top { padding-top: env(safe-area-inset-top); }
+  .appshare { display:inline-flex; align-items:center; gap:6px; padding:9px 14px; border-radius:12px; border:1.5px solid var(--accent);
+    background:var(--accent); color:#fff; font:inherit; font-size:15px; font-weight:600; cursor:pointer; white-space:nowrap; }
+  .appshare:active { transform:scale(.96); }
+  .appshare-box { display:none; position:fixed; inset:0; background:rgba(0,0,0,.45); z-index:200; align-items:center; justify-content:center; padding:16px; }
+  .appshare-box.open { display:flex; }
+  .appshare-card { background:var(--surface); border-radius:16px; padding:20px; width:min(420px,100%); }
+  .appshare-card h3 { margin:0 0 8px; }
+  .appshare-card input { width:100%; padding:10px; border:1px solid var(--border-strong); border-radius:10px; font:inherit; font-size:14px; margin:8px 0 12px; }
+  .appshare-row { display:flex; gap:8px; }
+  .appshare-row .btn { flex:1; }
+  /* Foto-Scan: Einzelschuss-Tabelle erkennen + Trefferbild zeichnen */
+  .fotoscan-overlay {
+    display: none; position: fixed; inset: 0; z-index: 1100;
+    background: rgba(28,28,26,0.7);
+    align-items: center; justify-content: center; padding: 16px;
+  }
+  .fotoscan-overlay.open { display: flex; }
+  .fotoscan-box {
+    background: #fff; border-radius: 14px; max-width: 520px; width: 100%;
+    max-height: 92vh; overflow-y: auto;
+    padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+  }
+  .fotoscan-box h3 { margin: 0 0 10px; font-size: 16px; }
   .crop-wrap {
-    position: relative;
-    margin-top: 14px;
-    display: none;
-    touch-action: none;
-    user-select: none;
-    border-radius: 8px;
-    overflow: hidden;
-    background: #000;
+    position: relative; margin-top: 10px; display: none;
+    touch-action: none; user-select: none; border-radius: 8px;
+    overflow: hidden; background: #000;
   }
-  .crop-wrap img {
-    display: block;
-    width: 100%;
-    height: auto;
-    pointer-events: none;
-  }
+  .crop-wrap img { display: block; width: 100%; height: auto; pointer-events: none; }
   .crop-box {
-    position: absolute;
-    border: 2px solid #ffffff;
-    box-shadow: 0 0 0 2000px rgba(0,0,0,0.45);
-    box-sizing: border-box;
-    cursor: move;
+    position: absolute; border: 2px solid #fff;
+    box-shadow: 0 0 0 2000px rgba(0,0,0,0.45); box-sizing: border-box; cursor: move;
   }
   .crop-handle {
-    position: absolute;
-    width: 20px;
-    height: 20px;
-    background: var(--accent);
-    border: 2px solid #fff;
-    border-radius: 50%;
-    right: -11px;
-    bottom: -11px;
-    cursor: nwse-resize;
+    position: absolute; width: 22px; height: 22px; background: var(--accent);
+    border: 2px solid #fff; border-radius: 50%; right: -12px; bottom: -12px; cursor: nwse-resize;
   }
-  .crop-hint {
-    margin-top: 8px;
-    font-size: 0.85rem;
-    color: var(--muted);
-  }
-  .crop-actions {
-    display: flex;
-    gap: 10px;
-    margin-top: 12px;
-  }
-  .result-box {
-    margin-top: 16px;
-    padding: 14px;
-    background: #f0f7f3;
-    border: 1px solid #cfe6da;
-    border-radius: 8px;
-    display: none;
-  }
-  .result-box .value {
-    font-size: 1.8rem;
-    font-weight: 700;
-    color: var(--accent);
-  }
-  .result-box input {
-    font-size: 1.3rem;
-    padding: 8px;
-    border-radius: 6px;
-    border: 1px solid var(--border);
-    width: 100%;
-    margin-top: 6px;
-  }
-  .raw-text {
-    margin-top: 10px;
-    font-size: 0.8rem;
-    color: var(--muted);
-    white-space: pre-wrap;
-    word-break: break-word;
-    max-height: 120px;
-    overflow-y: auto;
-    border-top: 1px dashed var(--border);
-    padding-top: 8px;
-  }
+  .fotoscan-hint { margin-top: 8px; font-size: 0.85rem; }
+  .fotoscan-actions { display: flex; gap: 10px; margin-top: 12px; }
+  .fotoscan-actions .btn { flex: 1; }
+  .fotoscan-preview { margin-top: 12px; max-width: 100%; border-radius: 8px; display: none; }
+  .fotoscan-status { margin-top: 8px; font-size: 0.9rem; min-height: 1.2em; }
+  .fotoscan-status.err { color: #b3261e; }
+  .fotoscan-status.ok { color: var(--accent); font-weight: 600; }
+  .fotoscan-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  .fotoscan-table th, .fotoscan-table td { padding: 4px 5px; border-bottom: 1px solid var(--border); text-align: left; }
+  .fotoscan-table th { color: var(--text-secondary); font-weight: 500; font-size: 11px; }
+  .fotoscan-table input { width: 100%; padding: 4px 5px; font-size: 13px; border: 1px solid var(--border-strong); border-radius: 5px; }
+  .fotoscan-table select { width: 100%; padding: 4px 2px; font-size: 12px; border: 1px solid var(--border-strong); border-radius: 5px; }
+  .fotoscan-raw { margin-top: 8px; font-size: 0.75rem; color: var(--text-secondary); white-space: pre-wrap; word-break: break-word; max-height: 90px; overflow-y: auto; border-top: 1px dashed var(--border-strong); padding-top: 6px; }
+  .fotoscan-target-preview { display: flex; justify-content: center; margin: 12px 0; }
 </style>
-</head>
+
 <body>
-<div class="wrap">
-  <h1>Trefferbild Foto-Scan</h1>
-  <p class="sub">Test-Umgebung außerhalb der Artifact-Sandbox – liest die Seriensumme aus einem Foto (z.B. DISAG-Screenshot).</p>
+<div class="app-shell">
 
-  <div class="card">
-    <button type="button" id="scanBtn" class="btn">Foto auswählen &amp; scannen</button>
-    <input type="file" id="fileInput" accept="image/*" capture="environment">
-    <div id="status"></div>
+  <div class="fixed-top">
+    <div class="fixed-top-inner">
+      <header class="app-header">
+        <div>
+          <h1>Gut Schuss – Trainingscoach</h1>
+          <div class="sub">Ursachenanalyse &amp; Trainingstipps nach Trefferbild-Muster &middot; für jede Schießdisziplin</div>
+        </div>
+        <button type="button" class="appshare" id="appShareBtn" aria-label="App teilen">📤 App teilen</button>
+      </header>
 
-    <div class="crop-wrap" id="cropWrap">
-      <img id="cropImg" alt="Foto zum Zuschneiden">
-      <div class="crop-box" id="cropBox">
-        <div class="crop-handle" id="cropHandle"></div>
+      <nav class="tabs">
+        <button class="tab-btn active" data-tab="auswerten">Serie auswerten</button>
+        <button class="tab-btn" data-tab="verlauf">Entwicklung</button>
+        <button class="tab-btn" data-tab="schema">Meine Disziplin</button>
+        <button class="tab-btn" data-tab="richtig">Basis-Technik</button>
+        <button class="tab-btn" data-tab="hilfe">Über die App</button>
+      </nav>
+    </div>
+  </div>
+
+  <div class="scroll-area">
+  <div class="wrap">
+
+  <!-- AUSWERTEN -->
+  <section class="panel active" id="panel-auswerten">
+
+    <div id="erstnutzerHinweis"></div>
+
+    <div class="card" style="background:var(--accent-light); border-color:var(--accent);">
+      <div class="row" style="justify-content:space-between; align-items:center;">
+        <div class="row" style="align-items:center; gap:8px;">
+          <span class="badge" style="background:var(--accent); color:#fff;">Aktive Disziplin</span>
+          <strong id="activeSchemaLabel" style="font-size:15px;"></strong>
+        </div>
+        <select id="activeSchemaSelect" style="min-width:220px;"></select>
+      </div>
+      <p class="help-text" style="margin-top:8px;">Wähle unten das Trefferbild-Muster, das deiner aktuellen Serie am ehesten entspricht.</p>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:10px;">
+        <button type="button" class="btn" id="fotoScanOpenBtn">📷 Aus Foto erkennen</button>
+      </div>
+      <div id="fotoScanErkanntBox" style="display:none; margin-bottom:12px;"></div>
+      <div class="pattern-grid-wrap">
+        <div class="pattern-grid" id="patternGrid"></div>
       </div>
     </div>
-    <p class="crop-hint" id="cropHint" style="display:none;">Rahmen über die Seriensumme ziehen und bei Bedarf an der Ecke in der Größe anpassen, dann bestätigen.</p>
-    <div class="crop-actions" id="cropActions" style="display:none;">
-      <button type="button" id="cropConfirmBtn" class="btn" style="background:var(--accent);">Ausschnitt verwenden</button>
-      <button type="button" id="cropCancelBtn" class="btn" style="background:#8a8f85;">Abbrechen</button>
+
+    <div class="card">
+      <h2>2. Wie hat sich der Schuss angefühlt? <span class="muted">(optional)</span></h2>
+      <div class="feel-grid" id="feelGrid"></div>
     </div>
 
-    <img id="preview" alt="Vorschau">
-    <div class="result-box" id="resultBox">
-      <div>Erkannte Seriensumme:</div>
-      <div class="value" id="resultValue">–</div>
-      <label for="manualValue" style="display:block;margin-top:10px;font-size:0.85rem;color:var(--muted);">Falls falsch erkannt, hier korrigieren:</label>
-      <input type="text" id="manualValue" inputmode="decimal" placeholder="z.B. 99,0">
-      <div style="display:flex;gap:10px;margin-top:12px;">
-        <button type="button" id="confirmBtn" class="btn" style="background:var(--accent);">Übernehmen</button>
-        <button type="button" id="cancelBtn" class="btn" style="background:#8a8f85;">Abbrechen</button>
+    <div class="card">
+      <h2>3. Zahlen <span class="muted">(optional)</span></h2>
+      <div class="inline-fields">
+        <div>
+          <label for="datumInput">Datum</label>
+          <input type="date" id="datumInput">
+        </div>
+        <div>
+          <label for="modusInput">Modus</label>
+          <select id="modusInput">
+            <option>Training</option>
+            <option>Wettkampf</option>
+          </select>
+        </div>
+        <div>
+          <label for="schnittInput">Gesamtpunktzahl</label>
+          <input type="text" inputmode="decimal" id="schnittInput" style="width:110px;" placeholder="z. B. 102,4">
+        </div>
+        <div>
+          <label for="anzahlInput">Anzahl Schuss</label>
+          <input type="number" step="1" inputmode="numeric" id="anzahlInput" style="width:90px;" value="10">
+        </div>
       </div>
-      <div id="confirmedMsg" style="display:none;margin-top:10px;font-weight:600;color:var(--accent);"></div>
-      <div class="raw-text" id="rawText"></div>
+      <details class="advanced">
+        <summary>Notiz zur Serie</summary>
+        <textarea id="notizInput" style="margin-top:8px;" placeholder="z. B. Ausreißer bei Schuss 6 und 9, Wind von rechts, ..."></textarea>
+      </details>
+    </div>
+
+    <div class="row">
+      <button class="btn primary" id="analyzeBtn">Auswerten</button>
+      <button class="btn primary" id="saveToHistoryBtn" style="display:none;">Serie speichern</button>
+      <span class="muted" id="analyzeStatus"></span>
+    </div>
+
+    <div id="resultArea"></div>
+  </section>
+
+  <!-- VERLAUF -->
+  <section class="panel" id="panel-verlauf">
+    <div class="card">
+      <h2>Trainingsverlauf</h2>
+      <div id="verlaufContent"></div>
+    </div>
+  </section>
+
+  <!-- SCHEMA -->
+  <section class="panel" id="panel-schema">
+    <div class="card" id="schemaListCard">
+      <div class="row" style="justify-content:space-between;">
+        <h2 style="margin:0;">Meine Schemata</h2>
+        <button class="btn" id="newSchemaBtn">+ Neues Schema</button>
+      </div>
+      <p class="help-text" style="margin-top:8px;">
+        Ein Schema enthält die Trefferbild-Muster mit Ursachen und Trainingstipps für eine Disziplin oder einen Schützen.
+        Du kannst die mitgelieferte Vorlage „10 m Luftpistole Auflage“ kopieren und für eine andere Disziplin anpassen.
+      </p>
+      <div id="schemaList"></div>
+    </div>
+
+    <div class="card" id="schemaEditorCard" style="display:none;">
+      <div class="row" style="justify-content:space-between;">
+        <h2 style="margin:0;" id="schemaEditorTitle">Schema bearbeiten</h2>
+        <div class="row">
+          <button class="btn primary" id="closeSchemaEditorBtn">Fertig</button>
+          <button class="btn ghost" id="duplicateSchemaBtn">Duplizieren</button>
+          <button class="btn danger-ghost" id="deleteSchemaBtn">Löschen</button>
+        </div>
+      </div>
+      <p class="help-text" style="margin-top:6px;">Änderungen werden automatisch gespeichert. „Fertig“ schließt nur die Ansicht.</p>
+      <div class="inline-fields" style="margin-top:10px;">
+        <div style="flex:1; min-width:220px;">
+          <label for="schemaNameInput">Name des Schemas</label>
+          <input type="text" id="schemaNameInput" style="width:100%;">
+        </div>
+      </div>
+      <h3>Leitsätze</h3>
+      <textarea id="schemaLeitsaetzeInput" placeholder="Ein Leitsatz pro Zeile"></textarea>
+
+      <h3 style="margin-top:20px;">Muster</h3>
+      <div id="editorPatternList"></div>
+      <button class="btn" id="addPatternBtn">+ Muster hinzufügen</button>
+    </div>
+  </section>
+
+  <!-- HILFE -->
+  <section class="panel" id="panel-richtig">
+    <div class="card">
+      <h2>Basis-Technik</h2>
+      <p class="help-text">Allgemeine Trainingsgrundlage, unabhängig vom aktuellen Trefferbild – als feste Routine für jede Serie.</p>
+      <div class="quote-highlight">
+        <svg class="qh-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="12" cy="12" r="9"/>
+          <circle cx="12" cy="12" r="5"/>
+          <circle cx="12" cy="12" r="1.3" fill="currentColor" stroke="none"/>
+        </svg>
+        <div class="qh-text">Eine stabile und wiederholbare Basis schaffen. Nicht besser schießen wollen – nur gleich schießen. Konstanz vor Ehrgeiz.</div>
+      </div>
+
+      <div class="exercise">
+        <h3>0. Grundaufstellung: 0-Stellung und Auflageständer</h3>
+        <ul class="cause-list">
+          <li>Bevor am Ablauf oder an der Visierung gefeilt wird, muss die Stellung stimmen – sonst gleicht der Körper ständig unbemerkt aus, und Fehler lassen sich nicht mehr zuordnen.</li>
+          <li><strong>0-Stellung aufbauen:</strong> Auf die gedachte Linie zur Scheibenmitte stellen, Kopf entspannt zur Scheibe drehen. Passt die Kopfhaltung nicht entspannt, nicht den Oberkörper verdrehen, sondern den hinteren Fuß leicht öffnen – Richtwert ca. 30–45°. Entscheidend ist nicht der genaue Winkel, sondern dass die Stellung stabil und wiederholbar ist.</li>
+          <li><strong>Auflageständer einstellen:</strong> Erst grob (Höhe, Mitte, Abstand), dann 0-Stellung einnehmen, dann mit der Waffe feintunen. Grundsatz: Der Ständer passt sich dem Körper an, nicht der Körper dem Ständer. Muss man sich strecken oder krümmen, um das Zielbild zu treffen, stimmt die Höhe nicht.</li>
+          <li><strong>Augen-zu-Test:</strong> Waffe hochführen, Zielbild einnehmen, Augen schließen, kurz halten, wieder öffnen. Zeigt die Mündung danach nicht auf die Mitte, über die Füße korrigieren (nicht über die Arme) – seitliche Abweichung über die Fußstellung, Höhenabweichung eher über den Ständer bzw. Spannung/Balance.</li>
+          <li>Diese Grundaufstellung regelmäßig überprüfen, nicht nur einmal einrichten – der Körper verändert sich im Lauf des Tages, und Schießstände unterscheiden sich in Tischhöhe und Aufbau.</li>
+        </ul>
+      </div>
+
+      <div class="exercise">
+        <h3>1. Atem- und Schussrhythmus mit fester Zeitgrenze <span class="badge">wichtigste Übung</span></h3>
+        <ul class="cause-list">
+          <li>Jeder Schuss bekommt dieselbe Routine: einatmen, teilweise ausatmen, anhalten, Druckpunkt nehmen, gleichmäßig weiterziehen.</li>
+          <li><strong>Harte Grenze:</strong> Ist der Schuss nach ca. 8–10 s nicht gebrochen, absetzen, durchatmen, neu beginnen. Absetzen ist kein Fehler, ein erzwungener Schuss schon.</li>
+          <li>Im Training eine ganze 30er-Serie nur darauf achten und jedes Absetzen auf einem Zettel mitzählen.</li>
+        </ul>
+      </div>
+
+      <div class="exercise">
+        <h3>2. Schuss ansagen (Callen)</h3>
+        <ul class="cause-list">
+          <li>Nach jedem Schuss, <strong>bevor</strong> du auf den Monitor schaust, laut oder auf dem Zettel ansagen: z. B. „10 rechts unten“.</li>
+          <li>Danach mit dem Monitor vergleichen. Stimmt die Ansage, war das Visierbild schon unruhig (→ Zielvorgang/Konzentration). Liegt der Treffer woanders, kam die Abweichung beim Auslösen.</li>
+          <li>Besonders bei Ausreißern klärt das, welche Ursache zutrifft.</li>
+        </ul>
+      </div>
+
+      <div class="exercise">
+        <h3>3. Konstanz über die Serie: Mini-Pausen</h3>
+        <ul class="cause-list">
+          <li>Nach Schuss 7 jeder Zehnerserie (häufiger Kipppunkt) bewusst 30–60 s Pause: Waffe ablegen, Augen in die Ferne, Schultern lockern.</li>
+          <li>Zwischen den Zehnerserien ebenfalls kurz entspannen, dabei die Routine nicht ändern.</li>
+          <li>Mit dem Trefferbild prüfen: Werden die Schüsse 8–10 dadurch besser?</li>
+        </ul>
+      </div>
+
+      <div class="exercise">
+        <h3>4. Auflage- und Griffkontrolle</h3>
+        <ul class="cause-list">
+          <li>Auflagepunkt an der Waffe markieren (z. B. mit einem kleinen Klebepunkt) und bei jedem Schuss exakt dort auflegen.</li>
+          <li>Den Anpressdruck bewusst gleich halten: lieber leicht und konstant als mal fest, mal locker.</li>
+          <li>10 Schuss nur mit diesem Fokus, dann die Höhenstreuung mit vorherigen Serien vergleichen.</li>
+        </ul>
+      </div>
+
+      <div class="exercise">
+        <h3>5. Trockentraining als Basis</h3>
+        <ul class="cause-list">
+          <li>10–20 Trockenabzüge vor jedem Training oder an trainingsfreien Tagen, ohne Zeitdruck.</li>
+          <li>Ziel: Das Korn bleibt beim Brechen des Schusses völlig ruhig, ohne sichtbaren Ruck.</li>
+          <li>Wer den Abzug trocken sauber beherrscht, überträgt das deutlich schneller auf scharfe Schüsse.</li>
+        </ul>
+      </div>
+
+      <div class="exercise">
+        <h3>6. Nachhalten statt Abreißen</h3>
+        <ul class="cause-list">
+          <li>Nach dem Schuss die Zielposition noch 1–2 s halten, bevor die Waffe gesenkt wird.</li>
+          <li>Verhindert, dass der letzte Moment vor dem Brechen hastig oder unkontrolliert wird.</li>
+          <li>Gilt für Trocken- und Satzmunition gleichermaßen.</li>
+        </ul>
+      </div>
+
+      <div class="exercise">
+        <h3>7. Tagesform ehrlich einschätzen</h3>
+        <ul class="cause-list">
+          <li>Vor dem Training kurz prüfen: Bin ich müde, angespannt, abgelenkt? Das beeinflusst Konzentration und Zielvorgang direkt.</li>
+          <li>An schwächeren Tagen lieber Technikpunkte trainieren statt auf Ergebnis zu schießen – das schützt vor Frust und falschen Schlussfolgerungen aus dem Trefferbild.</li>
+        </ul>
+      </div>
+
+      <div class="exercise">
+        <h3>8. Nur ein Technikpunkt pro Serie</h3>
+        <ul class="cause-list">
+          <li>Nicht mehrere Baustellen gleichzeitig bearbeiten – das verwässert die Rückmeldung vom Trefferbild.</li>
+          <li>Lieber eine Serie bewusst nur dem Atemrhythmus widmen, die nächste nur dem Nachhalten usw.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel-hilfe">
+    <div class="card">
+      <h2>So funktioniert's</h2>
+      <ol style="font-size:13px; color:var(--text-secondary); padding-left:18px;">
+        <li>Schau dir dein Trefferbild an (z. B. auf dem Monitor der Anlage oder auf der Scheibe) und wähle unter „Serie auswerten“ das Muster, das am ehesten passt.</li>
+        <li>Optional: Gib an, wie sich der Schuss angefühlt hat, und trage die Gesamtpunktzahl ein.</li>
+        <li>Klick auf „Auswerten“ – du bekommst mögliche Ursachen (mit Einschätzung, wie sicher sie sind) und passende Trainingstipps.</li>
+        <li>Speichere die Serie im Verlauf, um deine Entwicklung über die Zeit zu sehen.</li>
+      </ol>
+      <h3>Eigene Schemata</h3>
+      <p class="help-text">
+        Unter „Mein Schema“ kannst du die mitgelieferte Vorlage für 10&nbsp;m Luftpistole Auflage ansehen, duplizieren
+        und für deine eigene Disziplin oder deinen eigenen Diagnosestil anpassen – eigene Muster, Ursachen und Tipps.
+        Jeder Nutzer dieser App pflegt sein eigenes Schema; es wird nur lokal in diesem Browser gespeichert.
+      </p>
+      <p class="help-text">Es gibt keine automatische Bilderkennung – du ordnest dein Trefferbild selbst dem passenden Muster zu. Das macht die App schnell, kostenlos und ohne technische Hürden für jeden nutzbar.</p>
+    </div>
+  </section>
+
+  <footer class="note">Alle Daten werden lokal in diesem Browser gespeichert &middot; keine Übertragung an einen Server</footer>
+  </div>
+  </div>
+</div>
+
+<div id="patternPreviewOverlay" class="pattern-preview-overlay">
+  <div class="pattern-preview-box">
+    <div id="patternPreviewContent"></div>
+  </div>
+</div>
+
+<div id="appShareBox" class="appshare-box">
+  <div class="appshare-card">
+    <h3>App teilen</h3>
+    <div class="muted">Schick den Link an Vereinskollegen oder deinen Trainer:</div>
+    <input id="appShareLink" readonly>
+    <div class="appshare-row">
+      <button type="button" class="btn" id="appShareCopy">Link kopieren</button>
+      <button type="button" class="btn ghost" id="appShareClose">Schließen</button>
     </div>
   </div>
 </div>
 
+<div id="exportOverlay" class="export-overlay">
+  <div class="export-box">
+    <h3>Verlauf exportieren</h3>
+    <div class="help-text">Wie möchtest du deinen Trainingsverlauf sichern?</div>
+    <div class="export-options">
+      <button class="btn" id="exportShareBtn">Teilen (Mail, WhatsApp, Drive …)</button>
+      <div>
+        <button class="btn" id="exportTextBtn" style="width:100%;">Als lesbaren Text herunterladen (.txt)</button>
+        <div class="muted" style="margin:3px 2px 0;">Zum Lesen und Weitergeben, z. B. per Mail an den Trainer.</div>
+      </div>
+      <button class="btn" id="exportClipboardBtn">In Zwischenablage kopieren</button>
+      <div>
+        <button class="btn" id="exportDownloadBtn" style="width:100%;">Als Datendatei herunterladen (.json)</button>
+        <div class="muted" style="margin:3px 2px 0;">Nur zur Sicherung – zum späteren Wiedereinspielen in diese App, nicht zum Lesen gedacht.</div>
+      </div>
+    </div>
+    <button class="btn ghost export-cancel" id="exportCancelBtn">Abbrechen</button>
+  </div>
+</div>
+
+<div id="confirmOverlay" class="export-overlay">
+  <div class="export-box">
+    <div class="help-text" id="confirmOverlayText" style="color:var(--text-primary); font-size:15px;"></div>
+    <div class="row" style="margin-top:14px; justify-content:flex-end;">
+      <button class="btn ghost" id="confirmOverlayCancelBtn">Abbrechen</button>
+      <button class="btn primary" id="confirmOverlayOkBtn">Ja, fortfahren</button>
+    </div>
+  </div>
+</div>
+
+<div id="fotoScanOverlay" class="fotoscan-overlay">
+  <div class="fotoscan-box">
+    <h3>Trefferbild aus Foto erkennen</h3>
+    <div class="help-text">Liest aus einem Foto (z. B. DISAG-Bildschirm) die Tabelle mit Teiler, Ring, Richtung und Innenzehner pro Schuss aus und zeichnet daraus dein echtes Trefferbild. Bitte danach jede Zeile kurz prüfen – Texterkennung ist nicht fehlerfrei.</div>
+
+    <div id="fotoScanStep1">
+      <button type="button" class="btn primary" id="fotoScanPickBtn" style="width:100%;">Foto auswählen</button>
+      <input type="file" id="fotoScanInput" accept="image/*" capture="environment" style="display:none;">
+      <div class="fotoscan-status" id="fotoScanStatus"></div>
+
+      <div class="crop-wrap" id="cropWrap">
+        <img id="cropImg" alt="Foto zum Zuschneiden">
+        <div class="crop-box" id="cropBox">
+          <div class="crop-handle" id="cropHandle"></div>
+        </div>
+      </div>
+      <p class="fotoscan-hint" id="cropHint" style="display:none;">Rahmen über die ganze Tabelle (Teiler/Ring/Richtung/IZ, alle Zeilen) ziehen, dann bestätigen.</p>
+      <div class="fotoscan-actions" id="cropActions" style="display:none;">
+        <button type="button" class="btn primary" id="cropConfirmBtn">Ausschnitt verwenden</button>
+        <button type="button" class="btn ghost" id="cropCancelBtn">Abbrechen</button>
+      </div>
+      <img class="fotoscan-preview" id="fotoScanPreview" alt="Ausschnitt-Vorschau">
+      <div class="fotoscan-raw" id="fotoScanRawText"></div>
+    </div>
+
+    <div id="fotoScanStep2" style="display:none;">
+      <h3 style="margin-top:16px;">Erkannte Schüsse – bitte prüfen</h3>
+      <div style="overflow-x:auto;">
+        <table class="fotoscan-table" id="fotoScanTable">
+          <thead><tr><th>#</th><th>Teiler</th><th>Ring</th><th>Richtung</th><th>IZ</th><th></th></tr></thead>
+          <tbody id="fotoScanTableBody"></tbody>
+        </table>
+      </div>
+      <div class="row" style="margin-top:8px;">
+        <button type="button" class="btn" id="fotoScanAddRowBtn">+ Zeile</button>
+      </div>
+      <div class="fotoscan-target-preview" id="fotoScanTargetPreview"></div>
+      <div class="fotoscan-actions">
+        <button type="button" class="btn primary" id="fotoScanUebernehmenBtn">Trefferbild übernehmen</button>
+        <button type="button" class="btn ghost" id="fotoScanZurueckBtn">Neues Foto</button>
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:16px; justify-content:flex-end;">
+      <button class="btn ghost" id="fotoScanCloseBtn">Schließen</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" onerror="window.__chartLoadFailed=true;"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.0/tesseract.min.js"></script>
 <script src="app.js"></script>
 </body>
