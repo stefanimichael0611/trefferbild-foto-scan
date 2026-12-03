@@ -2154,7 +2154,10 @@ function lokalerDownload(filename, text) {
       const schuesse = [];
       woerter.forEach((wd) => {
         const txt = wd.text.trim();
-        const m = txt.match(/^(\d{1,2})[.,](\d)/);
+        // Trennzeichen zwischen Ring-Vorkomma- und Nachkommastelle wird von
+        // Tesseract manchmal als ":" oder ";" statt "." / "," gelesen
+        // (z.B. "10:3" statt "10.3").
+        const m = txt.match(/^(\d{1,2})[.,:;](\d)/);
         if (!m) return;
         const ring = parseKommaZahl(m[1] + "," + m[2]);
         if (isNaN(ring) || ring < 0 || ring > 11) return;
