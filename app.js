@@ -1878,9 +1878,13 @@ function lokalerDownload(filename, text) {
       y = Math.max(0, Math.min(1 - crop.rect.h, y));
       crop.rect.x = x; crop.rect.y = y;
     } else if (crop.dragMode === "resize") {
-      let w = crop.dragStart.rect.w + dxPct, h = crop.dragStart.rect.h + dyPct;
-      w = Math.max(0.1, Math.min(1 - crop.rect.x, w));
+      // Der Ziehpunkt sitzt unten LINKS: Ziehen nach links/unten vergrößert
+      // den Rahmen, dabei bleibt die rechte Kante fix (x wandert mit).
+      const rechtsKante = crop.dragStart.rect.x + crop.dragStart.rect.w;
+      let w = crop.dragStart.rect.w - dxPct, h = crop.dragStart.rect.h + dyPct;
+      w = Math.max(0.1, Math.min(rechtsKante, w));
       h = Math.max(0.1, Math.min(1 - crop.rect.y, h));
+      crop.rect.x = rechtsKante - w;
       crop.rect.w = w; crop.rect.h = h;
     }
     applyCropRectToDom();
