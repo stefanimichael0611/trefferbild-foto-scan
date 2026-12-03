@@ -1939,7 +1939,11 @@ function lokalerDownload(filename, text) {
     const naturalW = imgEl.naturalWidth, naturalH = imgEl.naturalHeight;
     const sx = rect.x * naturalW, sy = rect.y * naturalH;
     const sw = rect.w * naturalW, sh = rect.h * naturalH;
-    const scale = Math.max(1, 1400 / sw);
+    // Zielbreite: Die Pfeilsymbole sind winzig (wenige Pixel), daher muss der
+    // Ausschnitt deutlich hochskaliert werden, besonders wenn der Nutzer einen
+    // größeren Bereich (z.B. ganzer Monitor statt nur Tabelle) zuschneidet.
+    // 2600px statt vorher 1400px, und nie herunterskalieren (nur vergrößern).
+    const scale = Math.max(1, 2600 / sw);
     const outW = Math.round(sw * scale), outH = Math.round(sh * scale);
     const canvas = document.createElement("canvas");
     canvas.width = outW; canvas.height = outH;
@@ -2178,11 +2182,23 @@ function lokalerDownload(filename, text) {
           if (abstand < teilerAbstand) { teilerAbstand = abstand; teilerKandidat = other; }
         });
         if (teilerKandidat) {
-          // Dezimalstelle einfügen: letzte Ziffer ist die Nachkommastelle, egal
-          // ob Tesseract den Punkt/das Komma selbst erkannt hat oder nicht.
-          const digitsOnly = teilerKandidat.text.replace(/[^\d]/g, "");
-          if (digitsOnly.length >= 2) {
-            teiler = parseKommaZahl(digitsOnly.slice(0, -1) + "," + digitsOnly.slice(-1));
+          // Dezimalstelle einfügen: letzte Ziffer ist die Nachkommastelle.
+          // Ausnahme: Tesseract liest das abschließende "T" (Teiler-Einheit)
+          // manchmal selbst als Ziffer (z.B. "373.4T" -> "37341"). Enthält der
+          // Rohtext ein "T" (an beliebiger Stelle, meist am Ende), wird davor
+          // abgeschnitten, statt die letzte Ziffer fälschlich als Dezimalstelle
+          // zu nehmen.
+          let roh = teilerKandidat.text;
+          const tIndex = roh.search(/[Tt](?!\d)/);
+          if (tIndex > 0) roh = roh.slice(0, tIndex);
+          const digitsOnly = roh.replace(/[^\d]/g, "");
+          // Teiler-Werte liegen typischerweise zwischen 0 und ca. 2500 (1/100mm);
+          // bei 5 Ziffern vor dem Einfügen der Dezimalstelle wäre das Ergebnis
+          // immer > 1000 - plausibler ist dann, dass eine Ziffer zu viel gelesen
+          // wurde. In dem Fall nur die ersten 4 Ziffern verwenden.
+          const verwendet = digitsOnly.length > 4 ? digitsOnly.slice(0, 4) : digitsOnly;
+          if (verwendet.length >= 2) {
+            teiler = parseKommaZahl(verwendet.slice(0, -1) + "," + verwendet.slice(-1));
           }
         }
 
