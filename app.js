@@ -2128,6 +2128,11 @@ function lokalerDownload(filename, text) {
         // "7897T" statt "789.7T"), daher wird die Nachkommastelle NICHT verlangt -
         // stattdessen zählt nur die Spaltenposition. Von mehreren Kandidaten in
         // der Zeile den NÄCHSTGELEGENEN (aber nicht zu nahen) zur Ringwert-Box nehmen.
+        // Maximalabstand für die Teiler-Suche als Bruchteil der Canvas-Breite
+        // (nicht der Ringwert-Breite!) - letztere kann durch OCR-Fehler (Pfeil
+        // versehentlich mit im Ringwort) stark schwanken und den Suchradius
+        // unkontrolliert aufblähen, was zu falschen Treffern führt.
+        const maxTeilerAbstand = canvas.width * 0.35;
         let teiler = NaN;
         let teilerKandidat = null, teilerAbstand = Infinity;
         woerter.forEach((other) => {
@@ -2135,7 +2140,7 @@ function lokalerDownload(filename, text) {
           const oy = (other.bbox.y0 + other.bbox.y1) / 2;
           const sameRow = Math.abs(oy - (y0 + y1) / 2) < ringHeight * 0.8;
           if (!sameRow || other.bbox.x1 >= x0) return;
-          if (x0 - other.bbox.x1 > ringWidth * 2.2) return; // zu weit weg = Zeilennummer-Spalte
+          if (x0 - other.bbox.x1 > maxTeilerAbstand) return; // zu weit weg = Zeilennummer-Spalte o.ä.
           if (!/\d{3,5}/.test(other.text.replace(/[.,]/g, ""))) return; // Teiler hat 3-5 Ziffern, Zeilennr. nur 1-2
           const abstand = x0 - other.bbox.x1;
           if (abstand < teilerAbstand) { teilerAbstand = abstand; teilerKandidat = other; }
@@ -2181,6 +2186,18 @@ function lokalerDownload(filename, text) {
         setFotoStatus(`${schuesse.length} Schuss erkannt. Bitte jede Zeile prüfen – vor allem die Richtung.`, "ok");
       }
       zeigeTabelle(schuesse);
+
+      // Debug-Infos auch in Schritt 2 sichtbar machen, da das Rohtext-Feld aus
+      // Schritt 1 nach dem Umschalten verborgen ist.
+      const rawText2 = document.getElementById("fotoScanRawText2");
+      if (rawText2) {
+        const wortListe = woerter
+          .map((w) => `"${w.text}" @(${Math.round(w.bbox.x0)},${Math.round(w.bbox.y0)}) conf=${Math.round(w.confidence)}`)
+          .join("\n");
+        rawText2.textContent =
+          "--- Rohtext ---\n" + (text.trim() || "(kein Text erkannt)") +
+          "\n\n--- Erkannte Wörter (" + woerter.length + ") ---\n" + wortListe;
+      }
     } catch (err) {
       setFotoStatus("Texterkennung fehlgeschlagen: " + (err && err.message ? err.message : "unbekannter Fehler"), "err");
       zeigeTabelle([]);
