@@ -2194,9 +2194,19 @@ function lokalerDownload(filename, text) {
           if (other === wd) return;
           const oy = (other.bbox.y0 + other.bbox.y1) / 2;
           const sameRow = Math.abs(oy - (y0 + y1) / 2) < ringHeight * 0.8;
-          if (!sameRow || other.bbox.x1 >= x0) return;
+          // Kleine Toleranz (5% der Ringhöhe) für minimale Box-Überlappungen
+          // durch OCR-Ungenauigkeit, die sonst einen gültigen Teiler-Kandidaten
+          // direkt neben dem Ring fälschlich ausschließen würde.
+          if (!sameRow || other.bbox.x1 >= x0 + ringHeight * 0.05) return;
           if (x0 - other.bbox.x1 > maxTeilerAbstand) return; // zu weit weg = Zeilennummer-Spalte o.ä.
-          if (!/\d{3,5}/.test(other.text.replace(/[.,]/g, ""))) return; // Teiler hat 3-5 Ziffern, Zeilennr. nur 1-2
+          if (other.text.includes("/")) return; // Zeilennummer-Spalte (z.B. "23/1000") nie als Teiler nehmen
+          // Teiler hat 3-5 Ziffern - ^...$ statt Teilstring-Suche, da sonst
+          // z.B. "23/1000" (ohne "/" wäre "231000") fälschlich matchen würde.
+          // Punkt/Komma UND ein abschließendes "T" (Teiler-Einheit) werden vor
+          // der Prüfung entfernt, da sonst z.B. "306.8T" (gültiger Teiler)
+          // fälschlich abgelehnt würde.
+          const nurZiffern = other.text.replace(/[.,]/g, "").replace(/[Tt]$/, "");
+          if (!/^\d{3,5}$/.test(nurZiffern)) return;
           const abstand = x0 - other.bbox.x1;
           if (abstand < teilerAbstand) { teilerAbstand = abstand; teilerKandidat = other; }
         });
