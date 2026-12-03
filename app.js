@@ -2225,9 +2225,13 @@ function lokalerDownload(filename, text) {
         // 1) Ring+Pfeil in einem Wort verschmolzen -> ringX1 (geschätzt) nutzen.
         // 2) Pfeil als eigenes, meist kurzes Müll-Wort rechts auf der Zeile
         //    (z.B. "7", "t", "+", "*", "%", "?") -> dessen Box direkt nutzen,
-        //    das ist präziser als eine geschätzte Distanz.
+        //    das ist präziser als eine geschätzte Distanz. Diese Suche wird
+        //    IMMER versucht (nicht nur wenn Ring+Pfeil "exakt nicht verschmolzen"
+        //    aussehen) - auch ein Ringwort mit einer zusätzlichen OCR-Fantasie-
+        //    ziffer (z.B. "10.31" statt "10.3") kann trotzdem einen separaten
+        //    Pfeil-Kandidaten danebenstehen haben.
         // 3) Kein Kandidat gefunden -> grobe Schätzung ab ringX1 als Fallback.
-        const pfeilKandidat = (gesamtZeichen === ringZeichen) ? woerter.find((other) => {
+        const pfeilKandidat = woerter.find((other) => {
           if (other === wd) return false;
           const oy = (other.bbox.y0 + other.bbox.y1) / 2;
           const sameRow = Math.abs(oy - (y0 + y1) / 2) < ringHeight * 0.8;
@@ -2235,7 +2239,7 @@ function lokalerDownload(filename, text) {
           if (other.bbox.x0 < ringX1 - ringWidth * 0.1) return false; // muss rechts vom Ring liegen
           if (other.bbox.x0 - ringX1 > ringWidth * 1.5) return false; // nicht zu weit weg
           return other.text.trim().length <= 3; // Pfeil-Müll ist meist 1-3 Zeichen
-        }) : null;
+        });
 
         let ax0, ax1, ay0, ay1;
         if (pfeilKandidat) {
