@@ -2159,7 +2159,19 @@ function lokalerDownload(filename, text) {
         const ring = parseKommaZahl(m[1] + "," + m[2]);
         if (isNaN(ring) || ring < 0 || ring > 11) return;
         const { x0, y0, x1, y1 } = wd.bbox;
-        const ringWidth = x1 - x0, ringHeight = y1 - y0;
+        const vollBreite = x1 - x0, ringHeight = y1 - y0;
+        // Ring und Pfeil werden von Tesseract oft als EIN Wort erkannt
+        // (z.B. "10.5°+" für Ring 10.5 + Innenzehner-Punkt + Pfeil). In dem
+        // Fall zeigt x1 nicht das Ende des Ringwerts, sondern das Ende des
+        // ganzen Pfeil-Mülls - die Pfeil-Suche würde dann im Leeren starten.
+        // Schätzung: reine Ringwert-Breite proportional zur Zeichenzahl von
+        // "m[0]" (z.B. "10.5") relativ zur Gesamtzeichenzahl des Worts.
+        const ringZeichen = m[0].length;
+        const gesamtZeichen = Math.max(ringZeichen, txt.length);
+        const ringWidth = gesamtZeichen > ringZeichen
+          ? vollBreite * (ringZeichen / gesamtZeichen)
+          : vollBreite;
+        const ringX1 = x0 + ringWidth;
 
         // Teiler-Wert: auf derselben Zeile links vom Ringwert. Die Zeilennummer-
         // Spalte (1-99) steht noch weiter links als der Teiler, daher wird ein
@@ -2206,10 +2218,14 @@ function lokalerDownload(filename, text) {
           }
         }
 
-        // Pfeil-Suchbereich: rechts neben dem Ringwert, mit sicherem Abstand vom
-        // rechten Bildrand, damit kein Rahmen-/Trennlinien-Pixel mit hineinfällt.
-        const ax0 = x1 + ringWidth * 0.1;
-        const ax1 = Math.min(x1 + ringWidth * 1.3, safeRightEdge);
+        // Pfeil-Suchbereich: rechts neben dem GESCHÄTZTEN Ringwert-Ende
+        // (ringX1, nicht x1!), da bei verschmolzenem Ring+Pfeil-Wort x1 schon
+        // hinter dem Pfeil liegt und die Suche sonst im Leeren starten würde.
+        // Nach rechts wird bis mindestens zum ursprünglichen x1 der Gesamtbox
+        // gesucht (falls der Pfeil dort noch mit drin steckt) plus etwas
+        // Reserve, mit sicherem Abstand vom rechten Bildrand.
+        const ax0 = ringX1 + ringWidth * 0.05;
+        const ax1 = Math.min(Math.max(x1, ringX1 + ringWidth * 1.3), safeRightEdge);
         const ay0 = y0 - ringHeight * 0.15;
         const ay1 = y1 + ringHeight * 0.15;
         let richtung = "";
