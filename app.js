@@ -2189,6 +2189,23 @@ function lokalerDownload(filename, text) {
       const safeRightEdge = canvas.width - Math.max(20, canvas.width * 0.02);
 
       const woerter = extrahiereWoerter(data).filter((wd) => wd.confidence > 35 && wd.text && wd.text.trim());
+
+      // Vertikale Mitte jeder erkannten Ringwert-Zeile vorab sammeln, um die
+      // Pfeil-Suchregion später auf die eigene Zeile begrenzen zu können -
+      // sonst kann die Region bei ungenauer OCR-Zeilenhöhe in eine Nachbar-
+      // zeile hineinreichen und deren Pfeil/IZ-Punkt miterfassen (beobachtet:
+      // falsche Richtung, weil die Region eine Zeile zu hoch/tief reichte).
+      const ringZeilenY = [];
+      woerter.forEach((wd) => {
+        const txt = wd.text.trim();
+        const rm = txt.match(/^(\d{1,2})[.,:;](\d)/);
+        if (!rm) return;
+        const ringVal = parseKommaZahl(rm[1] + "," + rm[2]);
+        if (isNaN(ringVal) || ringVal < 0 || ringVal > 11) return;
+        ringZeilenY.push((wd.bbox.y0 + wd.bbox.y1) / 2);
+      });
+      ringZeilenY.sort((a, b) => a - b);
+
       const schuesse = [];
       woerter.forEach((wd) => {
         const txt = wd.text.trim();
@@ -2314,6 +2331,23 @@ function lokalerDownload(filename, text) {
           ay1 = Math.max(ay1, pfeilKandidat.bbox.y1 + pad);
         }
         ax0 = Math.max(ringX1, ax0);
+
+        // y-Spanne hart auf die eigene Zeile begrenzen: nie weiter als bis zur
+        // Mitte zur nächsten/vorherigen Ringwert-Zeile reichen. Ohne diese
+        // Begrenzung kann die Region bei ungenauer OCR-Zeilenhöhe in eine
+        // Nachbarzeile hineinreichen und deren Pfeil/IZ-Punkt statt des
+        // eigenen erfassen (beobachtete Ursache für falsche Richtungen trotz
+        // korrekt erkanntem Ringwert).
+        const eigeneY = (y0 + y1) / 2;
+        const andereY = ringZeilenY.filter((v) => Math.abs(v - eigeneY) > 1);
+        let naechsteObenY = -Infinity, naechsteUntenY = Infinity;
+        andereY.forEach((v) => {
+          if (v < eigeneY && v > naechsteObenY) naechsteObenY = v;
+          if (v > eigeneY && v < naechsteUntenY) naechsteUntenY = v;
+        });
+        if (naechsteObenY > -Infinity) ay0 = Math.max(ay0, (naechsteObenY + eigeneY) / 2);
+        if (naechsteUntenY < Infinity) ay1 = Math.min(ay1, (naechsteUntenY + eigeneY) / 2);
+
         let richtung = "";
         let debugRegionInfo = null;
         if (ax1 - ax0 > 15) {
