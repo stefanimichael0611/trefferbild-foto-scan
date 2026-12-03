@@ -1918,24 +1918,171 @@ function lokalerDownload(filename, text) {
     return canvas;
   }
 
-  // Parst eine erkannte Textzeile in {teiler, ring, richtung, iz} - robust gegenüber OCR-Fehlern.
-  function parseZeile(zeile) {
-    const teilerMatch = zeile.match(/(\d{1,4}[.,]\d)\s*T\b/);
-    if (!teilerMatch) return null;
-    const teiler = parseKommaZahl(teilerMatch[1].replace(".", ","));
+  // ---------------------------------------------------------------------------
+  // Pfeilrichtung per Bildanalyse (nicht Text-OCR): Tesseract erkennt die kleinen
+  // Pfeilsymbole fast nie korrekt als Zeichen. Stattdessen wird rechts neben dem
+  // (zuverlässig erkannten) Ringwert ein Bildausschnitt genommen, binarisiert,
+  // der größte zusammenhängende dunkle Fleck (= Pfeil, nicht Trennlinie/Rand)
+  // isoliert und per morphologischer Erosion der dickere Pfeilkopf vom dünnen
+  // Schaft unterschieden, um die tatsächliche Richtung (nicht nur die Achse) zu
+  // bestimmen.
+  function ctxFromCanvas(canvas) {
+    return canvas.getContext("2d");
+  }
 
-    const restNachTeiler = zeile.slice(teilerMatch.index + teilerMatch[0].length);
-    const ringMatch = restNachTeiler.match(/(\d{1,2}[.,]\d)/);
-    const ring = ringMatch ? parseKommaZahl(ringMatch[1].replace(".", ",")) : NaN;
-    if (isNaN(ring) || ring < 0 || ring > 11) return null;
-
-    let richtung = "";
-    for (const [symbol, dir] of Object.entries(PFEILE_ZU_RICHTUNG)) {
-      if (zeile.includes(symbol)) { richtung = dir; break; }
+  // Extrahiert eine Schwarz/Weiß-Maske (true = dunkler Pixel) aus einem Bildausschnitt.
+  function binarizeRegion(sourceCanvas, x0, y0, x1, y1, threshold) {
+    x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0));
+    x1 = Math.min(sourceCanvas.width, Math.round(x1)); y1 = Math.min(sourceCanvas.height, Math.round(y1));
+    const w = x1 - x0, h = y1 - y0;
+    if (w <= 2 || h <= 2) return null;
+    const ctx = ctxFromCanvas(sourceCanvas);
+    const imgData = ctx.getImageData(x0, y0, w, h);
+    const mask = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const r = imgData.data[i * 4], g = imgData.data[i * 4 + 1], b = imgData.data[i * 4 + 2];
+      const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+      mask[i] = gray < threshold ? 1 : 0;
     }
-    const iz = /[.,]\d\s*['°`´]/.test(restNachTeiler.slice(0, (ringMatch ? ringMatch.index + ringMatch[0].length : 0) + 2));
+    return { mask, w, h };
+  }
 
-    return { teiler, ring, richtung, iz };
+  // Connected-Components-Labeling (4er-Nachbarschaft, iterativ mit Stack statt Rekursion).
+  function labelBlobs(mask, w, h) {
+    const labels = new Int32Array(w * h).fill(0);
+    let nextLabel = 0;
+    const blobSizes = [];
+    const stack = [];
+    for (let start = 0; start < w * h; start++) {
+      if (!mask[start] || labels[start] !== 0) continue;
+      nextLabel++;
+      let size = 0;
+      stack.push(start);
+      labels[start] = nextLabel;
+      while (stack.length) {
+        const idx = stack.pop();
+        size++;
+        const x = idx % w, y = (idx / w) | 0;
+        const neighbors = [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
+        for (const [nx, ny] of neighbors) {
+          if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+          const nIdx = ny * w + nx;
+          if (mask[nIdx] && labels[nIdx] === 0) {
+            labels[nIdx] = nextLabel;
+            stack.push(nIdx);
+          }
+        }
+      }
+      blobSizes.push(size);
+    }
+    return { labels, blobSizes, numBlobs: nextLabel };
+  }
+
+  // Morphologische Erosion (quadratische 3x3-Nachbarschaft, mehrere Iterationen):
+  // dünne Strukturen (Pfeilschaft) verschwinden, dicke (Pfeilkopf) bleiben übrig.
+  function erode(mask, w, h, iterations) {
+    let current = mask;
+    for (let it = 0; it < iterations; it++) {
+      const next = new Uint8Array(w * h);
+      let any = false;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const idx = y * w + x;
+          if (!current[idx]) continue;
+          let keep = true;
+          for (let dy = -1; dy <= 1 && keep; dy++) {
+            for (let dx = -1; dx <= 1 && keep; dx++) {
+              const nx = x + dx, ny = y + dy;
+              if (nx < 0 || nx >= w || ny < 0 || ny >= h || !current[ny * w + nx]) keep = false;
+            }
+          }
+          if (keep) { next[idx] = 1; any = true; }
+        }
+      }
+      if (!any) return current; // weiter erodieren würde alles löschen -> vorherigen Stand behalten
+      current = next;
+    }
+    return current;
+  }
+
+  // Bestimmt den Winkel (Grad, 0=rechts/E, 90=unten/S, Bildkoordinaten) der
+  // Pfeilrichtung aus einer binären Maske, oder null wenn nicht eindeutig.
+  function pfeilWinkelAusMaske(mask, w, h) {
+    const { labels, blobSizes, numBlobs } = labelBlobs(mask, w, h);
+    if (numBlobs === 0) return null;
+    let biggestLabel = 1, biggestSize = blobSizes[0];
+    for (let i = 1; i < numBlobs; i++) {
+      if (blobSizes[i] > biggestSize) { biggestSize = blobSizes[i]; biggestLabel = i + 1; }
+    }
+    if (biggestSize < 15) return null; // zu klein, vermutlich Rauschen statt Pfeil
+
+    const arrowMask = new Uint8Array(w * h);
+    let sumX = 0, sumY = 0, n = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (labels[i] === biggestLabel) {
+        arrowMask[i] = 1;
+        sumX += i % w; sumY += (i / w) | 0; n++;
+      }
+    }
+    const cx = sumX / n, cy = sumY / n;
+
+    // Erosion bis nur noch der dicke Kopf übrig ist (mind. 8 Pixel, sonst eine
+    // Stufe weniger erodieren).
+    let eroded = null;
+    for (let iters = 6; iters >= 1; iters--) {
+      const candidate = erode(arrowMask, w, h, iters);
+      let count = 0;
+      for (let i = 0; i < candidate.length; i++) count += candidate[i];
+      if (count >= 8) { eroded = candidate; break; }
+    }
+    if (!eroded) return null;
+
+    let headSumX = 0, headSumY = 0, headN = 0;
+    for (let i = 0; i < w * h; i++) {
+      if (eroded[i]) { headSumX += i % w; headSumY += (i / w) | 0; headN++; }
+    }
+    const headX = headSumX / headN, headY = headSumY / headN;
+
+    const dx = headX - cx, dy = headY - cy;
+    if (Math.hypot(dx, dy) < 1) return null;
+    return Math.atan2(dy, dx) * 180 / Math.PI;
+  }
+
+  function winkelZuRichtung(angle) {
+    if (angle === null || angle === undefined) return "";
+    const dirs = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
+    let a = ((angle + 22.5) % 360 + 360) % 360;
+    const idx = Math.floor(a / 45);
+    const RICHTUNG_ALIAS = { E: "E", SE: "SE", S: "S", SW: "SW", W: "W", NW: "NW", N: "N", NE: "NE" };
+    return RICHTUNG_ALIAS[dirs[idx]] || "";
+  }
+
+  // Erkennt pro Tabellenzeile den Innenzehner-Punkt: ein kleiner, isolierter
+  // dunkler Fleck direkt über/neben dem Ringwert, unabhängig vom Pfeil-Blob.
+  function hatInnenzehnerPunkt(sourceCanvas, ringLeft, ringTop, ringWidth, ringHeight, threshold) {
+    // Punkt sitzt typischerweise leicht oberhalb/rechts vom Ringwert-Text.
+    const region = binarizeRegion(sourceCanvas, ringLeft + ringWidth * 0.75, ringTop - ringHeight * 0.35, ringLeft + ringWidth * 1.05, ringTop + ringHeight * 0.25, threshold);
+    if (!region) return false;
+    const { labels, blobSizes, numBlobs } = labelBlobs(region.mask, region.w, region.h);
+    // Ein kleiner, kompakter Blob (nicht zu groß, nicht zu klein) deutet auf den Punkt hin.
+    return blobSizes.some((s) => s >= 3 && s <= Math.max(30, region.w * region.h * 0.25));
+  }
+
+  // Tesseract.js v5 liefert Wörter standardmäßig nicht mehr als flaches
+  // data.words-Array, sondern verschachtelt unter data.blocks[].paragraphs[]
+  // .lines[].words[]. Diese Funktion holt sie da heraus (mit Fallback auf ein
+  // eventuelles flaches data.words, falls sich das API nochmal ändert).
+  function extrahiereWoerter(data) {
+    if (Array.isArray(data.words) && data.words.length) return data.words;
+    const ergebnis = [];
+    (data.blocks || []).forEach((block) => {
+      (block.paragraphs || []).forEach((p) => {
+        (p.lines || []).forEach((line) => {
+          (line.words || []).forEach((w) => ergebnis.push(w));
+        });
+      });
+    });
+    return ergebnis;
   }
 
   async function scanTabelle(canvas) {
@@ -1959,17 +2106,79 @@ function lokalerDownload(filename, text) {
       const text = data.text || "";
       rawText.textContent = text.trim() || "(kein Text erkannt)";
 
-      const zeilen = text.split("\n").map(z => z.trim()).filter(Boolean);
+      // Rechten Rand (Monitorrahmen/Tabellenkante) sicher ausklammern, da er die
+      // Pfeil-Bildanalyse sonst durch einen schwarzen Rand-Blob verfälscht.
+      const safeRightEdge = canvas.width - Math.max(20, canvas.width * 0.02);
+
+      const woerter = extrahiereWoerter(data).filter((wd) => wd.confidence > 35 && wd.text && wd.text.trim());
       const schuesse = [];
-      zeilen.forEach(z => {
-        const parsed = parseZeile(z);
-        if (parsed) schuesse.push(parsed);
+      woerter.forEach((wd) => {
+        const txt = wd.text.trim();
+        const m = txt.match(/^(\d{1,2})[.,](\d)/);
+        if (!m) return;
+        const ring = parseKommaZahl(m[1] + "," + m[2]);
+        if (isNaN(ring) || ring < 0 || ring > 11) return;
+        const { x0, y0, x1, y1 } = wd.bbox;
+        const ringWidth = x1 - x0, ringHeight = y1 - y0;
+
+        // Teiler-Wert: auf derselben Zeile links vom Ringwert. Die Zeilennummer-
+        // Spalte (1-99) steht noch weiter links als der Teiler, daher wird ein
+        // Mindestabstand von der Ringwert-Box verlangt, um sie auszuschließen.
+        // Tesseract verschluckt bei diesem Wert öfter den Dezimalpunkt (z.B.
+        // "7897T" statt "789.7T"), daher wird die Nachkommastelle NICHT verlangt -
+        // stattdessen zählt nur die Spaltenposition. Von mehreren Kandidaten in
+        // der Zeile den NÄCHSTGELEGENEN (aber nicht zu nahen) zur Ringwert-Box nehmen.
+        let teiler = NaN;
+        let teilerKandidat = null, teilerAbstand = Infinity;
+        woerter.forEach((other) => {
+          if (other === wd) return;
+          const oy = (other.bbox.y0 + other.bbox.y1) / 2;
+          const sameRow = Math.abs(oy - (y0 + y1) / 2) < ringHeight * 0.8;
+          if (!sameRow || other.bbox.x1 >= x0) return;
+          if (x0 - other.bbox.x1 > ringWidth * 2.2) return; // zu weit weg = Zeilennummer-Spalte
+          if (!/\d{3,5}/.test(other.text.replace(/[.,]/g, ""))) return; // Teiler hat 3-5 Ziffern, Zeilennr. nur 1-2
+          const abstand = x0 - other.bbox.x1;
+          if (abstand < teilerAbstand) { teilerAbstand = abstand; teilerKandidat = other; }
+        });
+        if (teilerKandidat) {
+          // Dezimalstelle einfügen: letzte Ziffer ist die Nachkommastelle, egal
+          // ob Tesseract den Punkt/das Komma selbst erkannt hat oder nicht.
+          const digitsOnly = teilerKandidat.text.replace(/[^\d]/g, "");
+          if (digitsOnly.length >= 2) {
+            teiler = parseKommaZahl(digitsOnly.slice(0, -1) + "," + digitsOnly.slice(-1));
+          }
+        }
+
+        // Pfeil-Suchbereich: rechts neben dem Ringwert, mit sicherem Abstand vom
+        // rechten Bildrand, damit kein Rahmen-/Trennlinien-Pixel mit hineinfällt.
+        const ax0 = x1 + ringWidth * 0.1;
+        const ax1 = Math.min(x1 + ringWidth * 1.3, safeRightEdge);
+        const ay0 = y0 - ringHeight * 0.15;
+        const ay1 = y1 + ringHeight * 0.15;
+        let richtung = "";
+        if (ax1 - ax0 > 15) {
+          const region = binarizeRegion(canvas, ax0, ay0, ax1, ay1, 100);
+          if (region) {
+            const angle = pfeilWinkelAusMaske(region.mask, region.w, region.h);
+            richtung = winkelZuRichtung(angle);
+          }
+        }
+
+        // Innenzehner-Punkt wird (noch) nicht automatisch erkannt - zu schwer von
+        // Pfeilbestandteilen zu unterscheiden. Nutzer setzt den Haken bei Bedarf
+        // selbst in der Tabelle.
+        const iz = false;
+        schuesse.push({ teiler, ring, richtung, iz, _y: y0 });
       });
+
+      // Nach vertikaler Position sortieren (Zeilenreihenfolge im Foto).
+      schuesse.sort((a, b) => a._y - b._y);
+      schuesse.forEach((s) => delete s._y);
 
       if (schuesse.length === 0) {
         setFotoStatus("Keine Tabellenzeilen erkannt. Bitte Rahmen enger/größer setzen oder Zeilen unten manuell eintragen.", "err");
       } else {
-        setFotoStatus(`${schuesse.length} Schuss erkannt. Bitte jede Zeile prüfen.`, "ok");
+        setFotoStatus(`${schuesse.length} Schuss erkannt. Bitte jede Zeile prüfen – vor allem die Richtung.`, "ok");
       }
       zeigeTabelle(schuesse);
     } catch (err) {
