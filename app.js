@@ -2221,16 +2221,35 @@ function lokalerDownload(filename, text) {
           }
         }
 
-        // Pfeil-Suchbereich: rechts neben dem GESCHÄTZTEN Ringwert-Ende
-        // (ringX1, nicht x1!), da bei verschmolzenem Ring+Pfeil-Wort x1 schon
-        // hinter dem Pfeil liegt und die Suche sonst im Leeren starten würde.
-        // Nach rechts wird bis mindestens zum ursprünglichen x1 der Gesamtbox
-        // gesucht (falls der Pfeil dort noch mit drin steckt) plus etwas
-        // Reserve, mit sicherem Abstand vom rechten Bildrand.
-        const ax0 = ringX1 + ringWidth * 0.05;
-        const ax1 = Math.min(Math.max(x1, ringX1 + ringWidth * 1.3), safeRightEdge);
-        const ay0 = y0 - ringHeight * 0.15;
-        const ay1 = y1 + ringHeight * 0.15;
+        // Pfeil-Suchbereich bestimmen. Drei Fälle:
+        // 1) Ring+Pfeil in einem Wort verschmolzen -> ringX1 (geschätzt) nutzen.
+        // 2) Pfeil als eigenes, meist kurzes Müll-Wort rechts auf der Zeile
+        //    (z.B. "7", "t", "+", "*", "%", "?") -> dessen Box direkt nutzen,
+        //    das ist präziser als eine geschätzte Distanz.
+        // 3) Kein Kandidat gefunden -> grobe Schätzung ab ringX1 als Fallback.
+        const pfeilKandidat = (gesamtZeichen === ringZeichen) ? woerter.find((other) => {
+          if (other === wd) return false;
+          const oy = (other.bbox.y0 + other.bbox.y1) / 2;
+          const sameRow = Math.abs(oy - (y0 + y1) / 2) < ringHeight * 0.8;
+          if (!sameRow) return false;
+          if (other.bbox.x0 < ringX1 - ringWidth * 0.1) return false; // muss rechts vom Ring liegen
+          if (other.bbox.x0 - ringX1 > ringWidth * 1.5) return false; // nicht zu weit weg
+          return other.text.trim().length <= 3; // Pfeil-Müll ist meist 1-3 Zeichen
+        }) : null;
+
+        let ax0, ax1, ay0, ay1;
+        if (pfeilKandidat) {
+          const pad = ringHeight * 0.3;
+          ax0 = Math.max(ringX1, pfeilKandidat.bbox.x0 - pad);
+          ax1 = Math.min(pfeilKandidat.bbox.x1 + pad, safeRightEdge);
+          ay0 = Math.min(y0, pfeilKandidat.bbox.y0) - pad;
+          ay1 = Math.max(y1, pfeilKandidat.bbox.y1) + pad;
+        } else {
+          ax0 = ringX1 + ringWidth * 0.05;
+          ax1 = Math.min(Math.max(x1, ringX1 + ringWidth * 1.3), safeRightEdge);
+          ay0 = y0 - ringHeight * 0.15;
+          ay1 = y1 + ringHeight * 0.15;
+        }
         let richtung = "";
         if (ax1 - ax0 > 15) {
           const region = binarizeRegion(canvas, ax0, ay0, ax1, ay1, 100);
