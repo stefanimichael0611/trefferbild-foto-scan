@@ -2371,8 +2371,25 @@ function lokalerDownload(filename, text) {
       const debugRegionen = schuesse.map((s) => s._debug);
       schuesse.forEach((s) => { delete s._y; delete s._debug; });
 
+      // Bei einer normal scharfen, eng zugeschnittenen Aufnahme liefert
+      // Tesseract pro Tabellenzeile mehrere Wörter (Schussnummer, Teiler,
+      // Ring, ggf. Pfeil-Müll) - typischerweise 60-90+ bei 9-10 Zeilen. Eine
+      // sehr niedrige Wortanzahl ist ein zuverlässiges Warnsignal für ein
+      // Problemfoto: z.B. ein Moiré-Muster (schillernde Wellenstreifen durch
+      // Interferenz zwischen Kamerasensor und Bildschirm-Pixelraster, kann
+      // auch bei ganz normalen Fotos ohne Zoom auftreten, abhängig vom
+      // genauen Kamera-Abstand/-Winkel), starke Unschärfe oder ein zu weiter
+      // Zuschnitt (Tabelle nimmt nur einen kleinen Teil des Bilds ein).
+      const wenigeWoerter = woerter.length < 20;
       if (schuesse.length === 0) {
         setFotoStatus("Keine Tabellenzeilen erkannt. Bitte Rahmen enger/größer setzen oder Zeilen unten manuell eintragen.", "err");
+      } else if (wenigeWoerter) {
+        setFotoStatus(
+          `Nur ${schuesse.length} Schuss erkannt, und insgesamt sehr wenig Text gefunden (${woerter.length} Wörter). ` +
+          "Das Foto ist evtl. unscharf, hat ein Schlieren-/Moiré-Muster oder der Rahmen war zu weit gefasst. " +
+          "Falls viele Zeilen fehlen: neues Foto direkt und ruhig vor dem Monitor machen (nicht gezoomt) und den Rahmen eng nur um die Tabelle ziehen.",
+          "err"
+        );
       } else {
         setFotoStatus(`${schuesse.length} Schuss erkannt. Bitte jede Zeile prüfen – vor allem die Richtung.`, "ok");
       }
